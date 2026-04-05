@@ -1,0 +1,55 @@
+# Docker Compose — Bạn Học Toán dev environment
+# Runs 3 services: db (Postgres), backend (FastAPI), frontend (Next.js)
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:-banhoc}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-banhoc123}
+      POSTGRES_DB: ${DB_NAME:-banhoctoan}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U banhoc"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    user: root  # Dev mode: needs write access to mounted volume
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${DB_USER:-banhoc}:${DB_PASSWORD:-banhoc123}@db:5432/${DB_NAME:-banhoctoan}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CORS_ORIGINS: http://localhost:3000
+      MOCK_AI: ${MOCK_AI:-true}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  frontend:
+    build:
+      context: ./frontend
+      target: builder  # Use build stage (has full node_modules + source) for dev
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    command: npm run dev
+
+volumes:
+  pgdata:

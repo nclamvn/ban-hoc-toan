@@ -1,0 +1,29 @@
+# Production overrides
+# Usage: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+services:
+  backend:
+    command: []  # use Dockerfile CMD (gunicorn)
+    volumes: []  # no source mount in production
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      SECRET_KEY: ${SECRET_KEY}
+      CORS_ORIGINS: ${CORS_ORIGINS}
+      MOCK_AI: ${MOCK_AI:-false}
+      TEACHER_TOKEN_EXPIRE_DAYS: ${TEACHER_TOKEN_EXPIRE_DAYS:-7}
+      STUDENT_TOKEN_EXPIRE_HOURS: ${STUDENT_TOKEN_EXPIRE_HOURS:-24}
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      target: runner  # Production stage with standalone output
+    command: []  # use Dockerfile CMD (node server.js)
+    volumes: []
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+      NODE_ENV: production
+    restart: unless-stopped
+
+  db:
+    restart: unless-stopped
